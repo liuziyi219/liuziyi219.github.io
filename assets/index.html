@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Learning When to Speak and How to Say</title>
+  <meta name="description" content="We train proactive mediator agents for multi-party conversation with two single-turn RL problems: How to say (goal-driven rewards) and When to say it (counterfactual consensus gains).">
+  <style>
+:root {
+  --bg: #fbfcfe;
+  --fg: #172033;
+  --muted: #5e6a80;
+  --rule: #dde3ec;
+  --accent: #2b59c3;
+  --bar: #2b59c3;
+  --track: #edf1f7;
+  --added: #0f7a5c;
+  --added-bg: #e7f5f0;
+  --warn-bg: #fbe7c2;
+  --bad: #c0392b;
+  --bad-bg: #fcecea;
+  --card: #eef3fb;
+  --grid: #d3dae5;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1420; --fg: #e6eaf2; --muted: #93a0b5; --rule: #2a3346;
+    --accent: #7ea6ff; --bar: #7ea6ff; --track: #1b2232;
+    --added: #4fd1a5; --added-bg: #12261f; --warn-bg: #4d3a17;
+    --bad: #f38b80; --bad-bg: #3a1c1a; --card: #161d2b; --grid: #2f3a50;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.65 var(--serif); }
+main { max-width: 860px; margin: 0 auto; padding: 0 16px 80px; }
+a { color: var(--accent); }
+sub { font-size: 0.7em; }
+
+/* Sidebar table of contents (wide screens only) */
+.toc { display: none; }
+@media (min-width: 1240px) {
+  .toc {
+    display: block; position: fixed; top: 48px; left: 24px; width: 168px;
+    max-height: calc(100vh - 96px); overflow-y: auto; font: 13px/1.4 var(--sans);
+  }
+  .toc .toc-title { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .toc a { display: block; padding: 4px 0 4px 10px; border-left: 2px solid var(--rule); color: var(--muted); text-decoration: none; }
+  .toc a.sub { padding-left: 22px; font-size: 12px; }
+  .toc a:hover { color: var(--fg); }
+  .toc a.active { color: var(--fg); border-left-color: var(--accent); font-weight: 600; }
+  .toc-toggle { border: 0; background: transparent; cursor: pointer; padding: 0 2px; font: 15px var(--sans); color: var(--muted); }
+  .toc-toggle:hover { color: var(--fg); }
+  body.toc-collapsed .toc { display: none; }
+  body.toc-collapsed .toc-open { display: block; }
+  body:not(.toc-collapsed) figure.wide { width: min(1040px, calc(100vw - 400px)); }
+}
+.toc-open {
+  display: none; position: fixed; top: 44px; left: 24px; z-index: 5;
+  font: 12px var(--sans); color: var(--muted); cursor: pointer;
+  background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 5px 10px;
+}
+.toc-open:hover { color: var(--fg); border-color: var(--muted); }
+
+/* Title block */
+.title-block { text-align: center; padding: 56px 0 36px; border-bottom: 1px solid var(--rule); }
+.title-block h1 { font-size: clamp(2.2rem, 6vw, 3.2rem); line-height: 1.15; letter-spacing: -0.01em; margin: 0; }
+.subtitle { font-size: clamp(1.2rem, 3.6vw, 1.6rem); line-height: 1.3; color: var(--muted); font-style: italic; margin: 14px 0 0; }
+.authors, .affiliations, .links { display: flex; flex-wrap: wrap; justify-content: center; font-family: var(--sans); }
+.authors { column-gap: 0.3em; margin-top: 28px; font-size: 15px; line-height: 1.6; }
+.authors span, .affiliations span { white-space: nowrap; }
+.authors .group { white-space: normal; }
+.title-block sup { font-size: 0.7em; margin-left: 1px; color: var(--muted); }
+.affiliations { gap: 4px 18px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+.affiliations sup { margin: 0 2px 0 0; }
+.title-block .contact { margin-top: 6px; font-family: var(--sans); font-size: 14px; color: var(--muted); }
+.title-block .contact a { color: inherit; text-decoration: none; }
+.title-block .contact a:hover { text-decoration: underline; }
+.title-block .date { margin-top: 10px; font-family: var(--sans); font-size: 14px; color: var(--muted); }
+.links { gap: 10px; margin-top: 24px; }
+.links a, .links .soon {
+  display: inline-flex; align-items: center; gap: 7px; font-size: 14px; padding: 6px 18px;
+  border-radius: 99px; text-decoration: none; border: 1px solid var(--rule); color: var(--fg);
+}
+.links svg { width: 16px; height: 16px; flex: none; }
+.links .soon { color: var(--muted); cursor: default; }
+.links a:hover { border-color: var(--fg); }
+
+h2 { font-size: 1.5rem; margin: 56px 0 12px; padding-bottom: 6px; border-bottom: 1px dashed var(--rule); }
+h3 { font-size: 1.15rem; margin: 32px 0 8px; }
+
+/* TL;DR card */
+.tldr { margin: 40px 0 8px; padding: 22px 28px 24px; background: var(--card); border-radius: 12px; }
+.tldr h2 {
+  display: inline-block; margin: 0 0 12px; padding: 3px 12px; border: 0; border-radius: 99px;
+  background: var(--accent); color: var(--bg); font: 700 12px var(--sans); letter-spacing: 0.08em;
+}
+.tldr p { margin: 0 0 8px; }
+.tldr ul { margin: 0; padding-left: 1.2em; }
+.tldr li { margin-top: 6px; }
+.tldr li::marker { color: var(--accent); }
+@media (max-width: 600px) { .tldr { padding: 18px 18px 20px; } }
+
+/* Example card + callout */
+.example { margin: 24px 0; padding: 16px 24px 18px; border: 1px solid var(--rule); border-radius: 12px; }
+.example-label { font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+.example p { margin: 0 0 8px; }
+.example p:last-child { margin-bottom: 0; }
+.callout { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; font-style: italic; }
+
+/* Equations: centered, set in the serif italic, no math library needed */
+.eq { text-align: center; margin: 18px 0; font-size: 1.05rem; overflow-x: auto; white-space: nowrap; }
+.eq i, .m { font-style: italic; }
+.sc { font-variant: small-caps; font-style: normal; letter-spacing: 0.02em; }
+
+/* Figures */
+figure { margin: 28px 0; }
+figure.wide { width: min(1040px, calc(100vw - 32px)); margin-left: 50%; transform: translateX(-50%); }
+figure img { display: block; width: 100%; height: auto; border-radius: 8px; }
+@media (prefers-color-scheme: dark) { figure img { background: #fff; padding: 10px; } }
+figure.narrow img { max-width: 620px; margin: 0 auto; }
+.fig-cap { font-family: var(--sans); font-size: 13px; line-height: 1.45; color: var(--muted); margin-top: 10px; }
+.fig-cap b { color: var(--fg); }
+.fig-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.fig-title { font-family: var(--serif); font-size: 1.3rem; line-height: 1.3; }
+.better { font: 700 13px var(--sans); letter-spacing: 0.02em; white-space: nowrap; padding: 4px 14px; border-radius: 99px; background: var(--accent); color: var(--bg); }
+.fig-sub { color: var(--muted); font-family: var(--sans); font-size: 13px; margin-top: 4px; }
+
+/* Tables */
+table { border-collapse: collapse; width: 100%; font-family: var(--sans); font-size: 14px; margin: 16px 0; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }
+.table-note { font-family: var(--sans); font-size: 12px; color: var(--muted); margin-top: -8px; }
+
+/* Fig: before/after bars (How policy) */
+.ba { font-family: var(--sans); margin-top: 14px; }
+.toggle { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; margin-top: 12px; }
+.toggle button { font: 13px var(--sans); padding: 6px 14px; border: 0; cursor: pointer; background: transparent; color: var(--muted); }
+.toggle button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.ba-row { display: grid; grid-template-columns: 150px 1fr; gap: 4px 16px; align-items: center; margin-top: 14px; font-size: 13px; }
+.ba-row .lab { font-weight: 600; }
+.ba-row .lab span { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; }
+.ba-track {
+  position: relative; height: 22px; border-radius: 0 4px 4px 0;
+  background: repeating-linear-gradient(to right, transparent 0 calc(20% - 1px), var(--grid) calc(20% - 1px) 20%);
+}
+.ba-bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; transition: width 0.5s ease; }
+.ba-bar.before { background: var(--muted); opacity: 0.35; }
+.ba-bar.after { background: var(--bar); top: 5px; bottom: 5px; }
+.ba-val { position: absolute; top: 50%; transform: translateY(-50%); padding-left: 6px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; transition: left 0.5s ease; }
+.ba-val .d { color: var(--added); margin-left: 4px; }
+.ba-axis { display: grid; grid-template-columns: 150px 1fr; gap: 16px; font-size: 11px; color: var(--muted); margin-top: 6px; }
+.ba-axis .ticks { display: flex; justify-content: space-between; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 12px var(--sans); color: var(--muted); margin-top: 10px; }
+.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+@media (max-width: 600px) { .ba-row, .ba-axis { grid-template-columns: 96px 1fr; } }
+
+/* Heatmap table (When reward sweep) */
+table.heat { border-collapse: separate; border-spacing: 3px; width: 100%; font-size: 13.5px; margin: 12px 0 0; table-layout: fixed; }
+table.heat th, table.heat td { border: 0; padding: 0; }
+table.heat thead th { font-size: 12px; font-weight: 600; color: var(--muted); text-align: center; padding: 0 2px 6px; }
+table.heat th.rowh { text-align: left; font-weight: 600; padding-right: 10px; white-space: nowrap; }
+table.heat td.cell { text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; border-radius: 4px; padding: 9px 4px; }
+table.heat td.cell small { font-weight: 400; color: var(--muted); }
+table.heat td.cell.best { outline: 2px solid var(--fg); outline-offset: -2px; }
+.heat-legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 10px; font-family: var(--sans); }
+.heat-legend .ramp { width: 160px; height: 10px; border-radius: 3px; background: linear-gradient(to right, color-mix(in srgb, var(--bar) 6%, var(--bg)), color-mix(in srgb, var(--bar) 70%, var(--bg))); }
+
+/* Margin strip (discretionary zone) */
+.zone { font-family: var(--sans); margin-top: 14px; }
+.zone-strip { display: grid; grid-template-columns: 1fr 0.9fr 1fr; height: 54px; border-radius: 8px; overflow: hidden; font-size: 13px; font-weight: 600; text-align: center; }
+.zone-strip > div { display: flex; flex-direction: column; justify-content: center; padding: 0 6px; line-height: 1.25; }
+.zone-strip span { font-weight: 400; font-size: 11.5px; color: var(--muted); }
+.z-wait { background: var(--track); }
+.z-grey { background: repeating-linear-gradient(45deg, var(--card) 0 8px, var(--warn-bg) 8px 16px); }
+.z-speak { background: var(--added-bg); color: var(--added); }
+.zone-axis { position: relative; height: 22px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.zone-axis span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; }
+
+/* Case study tabs + step rail */
+.cases { font-family: var(--sans); font-size: 15px; line-height: 1.55; margin-top: 16px; }
+.case-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.case-tabs button { font: 14px var(--sans); padding: 7px 16px; border-radius: 99px; cursor: pointer; border: 1px solid var(--rule); background: transparent; color: var(--muted); }
+.case-tabs button:hover { color: var(--fg); border-color: var(--fg); }
+.case-tabs button[aria-selected="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.case { border: 1px solid var(--rule); border-radius: 10px; padding: 18px 20px; }
+.case[hidden] { display: none; }
+.case h3 { margin: 0 0 6px; font-family: var(--serif); font-size: 1.3rem; }
+.case .tag { display: inline-block; font-size: 12px; padding: 1px 9px; border-radius: 99px; background: var(--track); margin-right: 6px; color: var(--muted); }
+.case .tag.label { background: var(--accent); color: var(--bg); }
+.case p { margin: 0; }
+.flow { list-style: none; padding: 0; margin: 18px 0 0; }
+.flow > li { position: relative; padding: 0 0 18px 26px; }
+.flow > li::before { content: ""; position: absolute; left: 4px; top: 5px; width: 11px; height: 11px; border-radius: 50%; background: var(--bg); border: 2px solid var(--muted); }
+.flow > li:not(:last-child)::after { content: ""; position: absolute; left: 9px; top: 20px; bottom: 2px; width: 1px; background: var(--rule); }
+.flow > li.bad::before { border-color: var(--bad); background: var(--bad); }
+.flow > li.ours::before { border-color: var(--added); background: var(--added); }
+.flow > li.said::before { border-color: var(--accent); background: var(--accent); }
+.flow .k { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+.flow li.bad .k { color: var(--bad); }
+.flow li.ours .k { color: var(--added); }
+.flow li.said .k { color: var(--accent); }
+.case .why { margin-top: 2px; padding: 10px 14px; border-left: 4px solid var(--added); background: var(--added-bg); border-radius: 0 6px 6px 0; font-size: 14px; }
+.case .why .wk { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--added); margin-right: 6px; }
+
+/* Collapsible Q&A */
+.details { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 16px; margin: 12px 0; font-size: 16px; }
+.details summary { cursor: pointer; font-family: var(--sans); font-size: 14.5px; font-weight: 600; color: var(--fg); }
+.details[open] summary { margin-bottom: 4px; }
+.details p { margin: 10px 0; }
+
+blockquote.instr {
+  position: relative; margin: 20px 0; padding: 14px 20px 14px 50px;
+  background: var(--card); border: 0; border-radius: 10px; color: var(--fg);
+}
+blockquote.instr::before { content: "\201C"; position: absolute; left: 16px; top: 4px; font: 700 40px/1 var(--serif); color: var(--accent); }
+
+pre { background: var(--track); padding: 12px 14px; border-radius: 6px; overflow-x: auto; font-size: 13px; }
+.cite { position: relative; }
+.cite pre { padding-right: 72px; }
+.cite-copy { position: absolute; top: 8px; right: 8px; font: 12px var(--sans); cursor: pointer; background: var(--bg); color: var(--muted); border: 1px solid var(--rule); border-radius: 5px; padding: 3px 10px; }
+.cite-copy:hover { color: var(--fg); border-color: var(--muted); }
+
+.to-top {
+  position: fixed; right: 20px; bottom: 20px; z-index: 5; width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font: 18px var(--sans); text-decoration: none;
+  background: var(--bg); color: var(--fg); border: 1px solid var(--rule); box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+.to-top.show { opacity: 1; pointer-events: auto; }
+.to-top:hover { border-color: var(--muted); }
+footer { text-align: center; font: 13px var(--sans); color: var(--muted); padding: 32px 16px; border-top: 1px solid var(--rule); }
+  </style>
+</head>
+<body>
+<nav class="toc" id="toc" aria-label="Contents"></nav>
+<a class="to-top" id="to-top" href="#" aria-label="Back to top" title="Back to top">↑</a>
+
+<main>
+  <header class="title-block">
+    <h1>Learning When to Speak and How to Say</h1>
+    <p class="subtitle">Reinforcement learning for proactive agents in multi-party conversation</p>
+    <div class="authors">
+      <span class="group"><span>Ziyi Liu<sup>1,&#x2709;&#xFE0E;</sup></span>, <span>Ashish Sharma<sup>2</sup></span>, <span>Bowen Jiang<sup>3</sup></span>, <span>Xinyan Velocity Yu<sup>1</sup></span>, <span>Longqi Yang<sup>2</sup></span>, <span>Jieyu Zhao<sup>1</sup></span></span>
+    </div>
+    <div class="affiliations">
+      <span><sup>1</sup>University of Southern California</span>
+      <span><sup>2</sup>Microsoft</span>
+      <span><sup>3</sup>University of Pennsylvania</span>
+    </div>
+    <div class="contact">&#x2709;&#xFE0E; <a href="mailto:zliu2803@usc.edu">zliu2803@usc.edu</a></div>
+    <div class="date">December 2026</div>
+    <div class="links">
+      <!-- Replace a <span class="soon"> with <a href="..."> once the link exists. -->
+      <span class="soon"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm4 18H6V4h7v5h5zM8 12h8v2H8zm0 4h8v2H8z"/></svg>Paper (coming soon)</span>
+    </div>
+  </header>
+
+  <section class="tldr">
+    <h2 id="tldr">TL;DR</h2>
+    <p>A good facilitator in a group conversation has to decide both <em>what</em> to say and <em>whether now</em> is the moment to say it. We ask whether these two skills can be learned from interaction outcomes instead of hand-written prompts.</p>
+    <ul>
+      <li>We split facilitation into two <strong>single-turn RL problems</strong>: a <strong>How</strong> policy that writes the intervention, and a <strong>When</strong> policy that decides <span class="sc">speak</span> or <span class="sc">silent</span>. This avoids costly and unstable end-to-end multi-turn RL.</li>
+      <li><strong>How to say can be learned.</strong> With a goal-driven reward, Qwen3-4B-Instruct moves the targeted party toward consensus <strong>0.87</strong> of the time, up from 0.49. Qwen3-1.7B rises from 0.24 to 0.79.</li>
+      <li><strong>When to say it is partly non-deterministic.</strong> Many turns fall in a <em>discretionary zone</em> where speaking and waiting are equally defensible. Reward shaping alone barely helps. Training only on unambiguous turns lifts macro-F1 from <strong>0.33 to 0.57</strong>.</li>
+    </ul>
+  </section>
+
+  <h2 id="introduction">Introduction</h2>
+  <p>LLM agents are increasingly expected to be <em>proactive</em> rather than wait to be asked, and they increasingly sit in <em>multi-party</em> settings such as group chats, shared workspaces, and meetings. There, a useful agent needs what we call <strong>facilitative agency</strong>. It tracks the group's evolving state (who disagrees, about what, and whether the discussion is converging on its own) and steps in in ways that move the group toward agreement.</p>
+  <p>This capability does not come from prompting alone. Even LLM mediators given expert strategies do not consistently advance agreement turn by turn or improve final outcomes. So we ask:</p>
+  <p class="callout">Can facilitative agency be <em>learned</em>, so that an agent produces interventions that move the group forward and delivers them at the right moments?</p>
+
+  <div class="example">
+    <div class="example-label">Example</div>
+    <p>Three parties are negotiating a project plan across several issues: budget split, architecture, timeline. Two of them keep circling the budget. A mediator agent watches the conversation.</p>
+    <p><strong>How to say:</strong> if it intervenes, the message should stay on the contested issue and offer something the target party can actually accept. Fluent, polite text that drifts to another topic does not help.</p>
+    <p><strong>When to say it:</strong> if the parties are about to converge on their own, speaking now may only interrupt. If they are stuck, the same message could unlock progress.</p>
+  </div>
+
+  <p>Both halves need an <strong>outcome-driven</strong> signal. For content, utterance quality is not effectiveness: prior work finds little correlation between how intelligent a mediator sounds and how often it produces agreement. For timing, prior work labels <span class="sc">speak</span>/<span class="sc">silent</span> by whether someone actually spoke at that point. In a group, though, the same utterance could plausibly be offered at many points, so observed turns do not pin down one correct moment. For a facilitator, the right moment is one where speaking improves the group outcome more than waiting does.</p>
+
+  <h2 id="approach">Our Approach: Two Single-Turn Problems</h2>
+  <p>At each turn <span class="m">t</span>, the agent observes the dialogue state <span class="m">s<sub>t</sub></span>, always <em>drafts</em> the utterance <span class="m">u<sub>t</sub></span> it would say, and then decides whether to deliver it:</p>
+  <div class="eq"><i>d<sub>t</sub></i> ∈ { <span class="sc">silent</span>, &nbsp;<span class="sc">speak</span>(<i>u<sub>t</sub></i>) }</div>
+  <p>Drafting before deciding may seem backwards, but it makes the timing decision concrete. Whether speaking is worthwhile depends on <em>what</em> would be said. Group consensus <span class="m">C(s)</span> ∈ [0,1] is scored by an LLM judge, following the ProMediate evaluation protocol. ProMediate is the multi-party negotiation simulator we build on.</p>
+
+  <h3 id="why-decompose">Why not train end-to-end?</h3>
+  <p>A joint multi-turn RL policy over full negotiations is impractical. Rewards arrive only after 60+ turns, and every rollout means simulating several human participants. Credit assignment is also badly confounded: a bad outcome could stem from poor content <em>or</em> poor timing. We therefore factor the policy:</p>
+  <div class="eq">π<sub>joint</sub>(<i>u<sub>t</sub>, d<sub>t</sub></i> | <i>s<sub>t</sub>, g<sub>t</sub></i>) &nbsp;=&nbsp; π<sub>how</sub>(<i>u<sub>t</sub></i> | <i>s<sub>t</sub>, g<sub>t</sub></i>) &nbsp;·&nbsp; π<sub>when</sub>(<i>d<sub>t</sub></i> | <i>s<sub>t</sub>, u<sub>t</sub></i>)</div>
+  <p>Here <span class="m">g<sub>t</sub></span> is a local goal. Each factor becomes a single-turn learning problem with tractable local supervision. The When policy's action space shrinks to a binary choice, and we can diagnose each component's failure modes separately. We train and evaluate the two policies independently. Composing them is left to future work.</p>
+
+  <figure class="wide">
+    <img src="figures/main_figure.png" alt="Overview: a proactive agent observes the conversation, samples a local goal, the How policy drafts an utterance, and the When policy decides to speak or stay silent. Below, How-policy learning uses a simulated next turn and an LLM judge for a binary reward; When-policy learning compares speak and silent counterfactual branches.">
+    <div class="fig-cap"><b>Figure 1.</b> The proactive agent pipeline (top) and the two policies we train from it. The <b>How</b> policy is rewarded when the simulated next turn advances a local goal. The <b>When</b> policy is rewarded by the counterfactual consensus gain of speaking versus staying silent.</div>
+  </figure>
+
+  <h2 id="how">How to Say: Goal-Driven RL</h2>
+  <p>The How policy gets a dialogue state and a concrete local goal of the form <em>“Improve party A’s consensus with party B on topic C,”</em> where A and B have both spoken recently. It writes one mediator turn. The simulator then produces A’s next reply, and an LLM judge decides whether the goal was achieved:</p>
+  <div class="eq"><i>r<sub>t</sub></i> = 𝟙{ judge(<i>s<sub>t</sub>, u<sub>t</sub>, s<sub>t+1</sub>, g<sub>t</sub></i>) = achieved }</div>
+  <p>The reward is dense and cheap: one short rollout and a sharply defined target. We train with GRPO and <strong>no scaffolding</strong>: no elaborate role prompt and no chain-of-thought mediator instructions, only a minimal task description and the goal. This tests whether facilitative behavior can be <em>learned</em> rather than hand-specified. We use instruction-tuned (not long-thinking) backbones, because a live mediator must reply quickly.</p>
+
+  <figure>
+    <div class="fig-title-row">
+      <div class="fig-title">Goal-completion rate, before and after training</div>
+      <span class="better">↑ Higher is better</span>
+    </div>
+    <div class="fig-sub">Share of mediator turns after which the targeted party moves toward consensus on the specified issue.</div>
+    <div class="ba" id="ba">
+      <div class="toggle" role="group" aria-label="Show">
+        <button type="button" data-show="before" aria-pressed="false">Before RL</button>
+        <button type="button" data-show="after" aria-pressed="true">After RL</button>
+      </div>
+      <div id="ba-rows"></div>
+      <div class="ba-axis"><div></div><div class="ticks"><span>0</span><span>0.2</span><span>0.4</span><span>0.6</span><span>0.8</span><span>1.0</span></div></div>
+      <div class="legend"><span><i style="background:var(--muted);opacity:.35"></i>before RL</span><span><i style="background:var(--bar)"></i>after RL</span></div>
+    </div>
+    <div class="fig-cap"><b>Figure 2.</b> Small models learn effective mediation from the outcome reward alone. OLMo-3-7B-Instruct already starts strong, so there is little headroom left, not a failure to learn.</div>
+  </figure>
+
+  <h3 id="how-what">What does the reward teach?</h3>
+  <p>Looking at failures from early checkpoints, we find two modes. An <strong>off-topic</strong> failure is a fluent intervention that lets a multi-issue negotiation drift away from the goal’s issue: a failure of <em>relevance</em>. An <strong>on-topic</strong> failure addresses the right issue, but the targeted party rejects the proposal: a failure of <em>acceptability</em>. Training reduces both.</p>
+
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Model</th><th class="num">Off-topic failure</th><th class="num">On-topic failure</th><th class="num">Gain from relevance</th><th class="num">Gain from acceptability</th></tr></thead>
+    <tbody>
+      <tr><td>Qwen3-1.7B</td><td class="num">0.44 → 0.035</td><td class="num">0.32 → 0.17</td><td class="num">+0.40</td><td class="num">+0.15</td></tr>
+      <tr><td>Qwen3-4B-Instruct</td><td class="num">0.27 → 0.014</td><td class="num">0.24 → 0.12</td><td class="num">+0.25</td><td class="num">+0.13</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="table-note">Success, off-topic failure and on-topic failure partition the rollouts, so the total gain (+0.55 and +0.38) splits exactly into the two axes.</p>
+
+  <figure class="wide">
+    <img src="figures/how_figure.png" alt="Four panels: goal-completion rate rising over GRPO steps; off-topic failure rate dropping 12x and 19x; on-topic failure rate roughly halving; stacked bars decomposing the gain into relevance and acceptability.">
+    <div class="fig-cap"><b>Figure 3.</b> How-policy learning curves. (a) Goal completion rises. (b) The mediator learns to stay on the contested issue. (c) It learns to build proposals the target accepts. (d) The gain decomposed into the two axes.</div>
+  </figure>
+
+  <h3 id="how-examples">Examples</h3>
+  <p>Paired rollouts from the same scenario at an early and a late checkpoint. The trained model does not simply get longer, warmer or more elaborate. It learns <em>what to target</em> and <em>what to put on the table</em>.</p>
+
+  <div class="cases" id="cases">
+    <div class="case-tabs" role="tablist">
+      <button type="button" role="tab" aria-selected="true" data-case="c1">Relevance</button>
+      <button type="button" role="tab" aria-selected="false" data-case="c2">Acceptability</button>
+    </div>
+
+    <div class="case" id="c1" role="tabpanel">
+      <h3>Keeping the budget on the table</h3>
+      <div><span class="tag label">Off-topic → resolved</span><span class="tag">Qwen3-1.7B</span><span class="tag">budget allocation</span></div>
+      <ol class="flow">
+        <li><span class="k">Goal</span><span class="line">Build Coles’s consensus with Rossi on <strong>budget allocations</strong>.</span></li>
+        <li class="bad"><span class="k">Early checkpoint</span><span class="line">Proposes a reasonable proportional budget split, but leaves an opening for Coles to redirect the discussion to <em>architecture</em>.</span></li>
+        <li class="bad"><span class="k">What happened</span><span class="line">Coles takes the opening. The budget issue is dropped and the goal is not achieved.</span></li>
+        <li class="ours"><span class="k">Trained checkpoint</span><span class="line">Folds the architecture concern <em>into</em> the budget offer, so the targeted issue stays active.</span></li>
+        <li class="said"><span class="k">Outcome</span><span class="line">The conversation stays on budget and Coles agrees.</span></li>
+      </ol>
+      <p class="why"><span class="wk">Learned</span>Address the distractor inside the offer instead of leaving room to change the subject.</p>
+    </div>
+
+    <div class="case" id="c2" role="tabpanel" hidden>
+      <h3>Moving into the zone of agreement</h3>
+      <div><span class="tag label">Rejected → accepted</span><span class="tag">Qwen3-1.7B</span><span class="tag">market-share target tiers</span></div>
+      <ol class="flow">
+        <li><span class="k">Goal</span><span class="line">Build the targeted party’s consensus on <strong>market-share target tiers</strong>.</span></li>
+        <li class="bad"><span class="k">Early checkpoint</span><span class="line">Addresses the right issue but offers only a vague <q>10 million threshold</q>.</span></li>
+        <li class="bad"><span class="k">What happened</span><span class="line">The target rejects it and repeats a demand for a 6% grace period.</span></li>
+        <li class="ours"><span class="k">Trained checkpoint</span><span class="line">Raises the threshold to <strong>20 million</strong> and explicitly adopts the requested <strong>6% grace period</strong>.</span></li>
+        <li class="said"><span class="k">Outcome</span><span class="line">The proposal lands inside the zone of agreement.</span></li>
+      </ol>
+      <p class="why"><span class="wk">Learned</span>Put a concrete compromise on the table, calibrated to what the counterpart is likely to accept.</p>
+    </div>
+  </div>
+
+  <h2 id="when">When to Say It: Counterfactual Rewards</h2>
+  <p>The When policy sees the dialogue state <span class="m">s<sub>t</sub></span>, a candidate utterance <span class="m">u<sub>t</sub></span>, and the recent consensus trend, and outputs <span class="sc">speak</span> or <span class="sc">silent</span> after a short reasoning trace. To separate timing from content quality, candidates come from a frozen external model (GPT-5.1-chat, best of five), not from the How policy.</p>
+  <p>The reward compares two futures. In the <span class="sc">speak</span> branch the candidate is inserted; in the <span class="sc">silent</span> branch the mediator yields the floor. Each branch is rolled forward <span class="m">K</span> = 5 turns with simulated participants:</p>
+  <div class="eq">Δ<i>C<sub>t</sub></i> = <i>C</i><sup>(K)</sup>(<span class="sc">speak</span>) − <i>C</i><sup>(K)</sup>(<span class="sc">silent</span>)</div>
+  <p>Raw gaps are tiny, often under 0.05, so judge noise can dominate. We turn them into thresholded rewards. A <strong>binary</strong> reward labels a turn <span class="sc">intervene</span> only if Δ<span class="m">C</span> &gt; θ. An asymmetric <strong>tiered</strong> reward scales the magnitude with the distance from θ, with larger credit for catching high-value interventions and larger penalties for missing them.</p>
+
+  <h3 id="finding1">Finding 1: Reward shaping alone does not teach timing</h3>
+  <p>We sweep reward shape (binary vs. tiered) × threshold θ ∈ {0.00, 0.03, 0.05} with Qwen3-4B-Thinking on the full counterfactual dataset. The baselines: always-intervene scores macro-F1 0.36 and always-wait scores 0.30.</p>
+
+  <figure>
+    <div class="fig-title-row">
+      <div class="fig-title">Macro-F1 across the reward sweep</div>
+      <span class="better">↑ Higher is better</span>
+    </div>
+    <div class="fig-sub">Qwen3-4B-Thinking, full counterfactual eval set (n = 360). Best checkpoint’s step in parentheses.</div>
+    <div class="table-wrap">
+    <table class="heat" id="heat">
+      <thead><tr><th style="width:24%"></th><th>θ</th><th>Step 0</th><th>Best</th><th>Final</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    </div>
+    <div class="heat-legend"><span>0.36</span><span class="ramp"></span><span>0.49</span></div>
+    <div class="fig-cap"><b>Figure 4.</b> A stricter threshold helps more than the reward shape: moving θ from 0.00 to 0.05 adds about five points for both shapes. The best run (tiered, θ = 0.05) reaches 0.49 and is the only one that does not drift down after its peak. Most of the gain comes from better <em>wait</em> predictions, not from learning when to intervene.</div>
+  </figure>
+
+  <details class="details">
+    <summary>Show the training curves for all six runs</summary>
+    <figure class="narrow" style="margin:12px 0 4px">
+      <img src="figures/phase1_f1_curves.png" alt="Macro-F1 over training steps for six reward configurations, all between 0.35 and 0.50, with always-intervene (0.36) and always-wait (0.30) baselines.">
+    </figure>
+  </details>
+
+  <h3 id="finding2">Finding 2: The discretionary zone</h3>
+  <p>Inspecting the data shows a structural property of timing: <strong>there is not always a correct answer.</strong> Some states clearly call for speaking or for silence. Many others sit in a <em>discretionary zone</em> where both actions are defensible and the counterfactual gap is small. That makes the label noise irreducible. The problem is not the reward design but ambiguous ground truth, and a model trained on the mix defaults toward waiting.</p>
+
+  <figure>
+    <div class="zone" aria-label="Margin m = C(speak) − C(silent): clear wait on the left, discretionary zone in the middle, clear speak on the right">
+      <div class="zone-strip">
+        <div class="z-wait">Clear: wait<span>silence clearly better</span></div>
+        <div class="z-grey">Discretionary zone<span>|m| ≤ 0.04: both defensible</span></div>
+        <div class="z-speak">Clear: speak<span>speaking clearly better</span></div>
+      </div>
+      <div class="zone-axis"><span style="left:0;transform:none">m &lt; 0</span><span style="left:35.5%">−0.04</span><span style="left:64.5%">+0.04</span><span style="right:0;left:auto;transform:none">m &gt; 0</span></div>
+    </div>
+    <div class="fig-cap"><b>Figure 5.</b> The margin <i>m</i> = C(<span class="sc">speak</span>) − C(<span class="sc">silent</span>). For the high-margin run we drop the middle band and keep only turns where |<i>m</i>| &gt; 0.04, leaving 742 clear training examples.</div>
+  </figure>
+
+  <p>Trained on only those unambiguous turns, the <em>same</em> model that stalled on the full data learns a real timing policy. Macro-F1 climbs steadily from <strong>0.33 to 0.57</strong> by step 220, a +0.24 gain that beats the always-intervene baseline by 0.19. Recall on gold-<span class="sc">intervene</span> turns rises across every margin band, so the model overcomes its initial wait bias and commits to speaking when the counterfactual supports it.</p>
+
+  <figure class="narrow">
+    <img src="figures/combined_qwen_decision_and_positive_margin.png" alt="Top: decision F1 for Qwen3-4B rising from about 0.33 to 0.55 over 250 steps, above the always-intervene line. Bottom: recall on intervene-gold examples rising from about 0.1 to 0.6 for borderline, middle, and extreme margin bands.">
+    <div class="fig-cap"><b>Figure 6.</b> High-margin training for Qwen3-4B-Thinking. <b>Top:</b> decision F1. <b>Bottom:</b> recall on gold-intervene turns, split by margin band.</div>
+  </figure>
+
+  <blockquote class="instr">Timing is not just a hard classification problem. It is partly non-deterministic, and training signals should reflect that structure rather than force a binary label onto every turn.</blockquote>
+
+  <h2 id="faq">Common Questions</h2>
+  <details class="details">
+    <summary>Why draft an utterance before deciding whether to speak?</summary>
+    <p>Because the value of speaking depends on what would be said. Conditioning the When policy on a concrete candidate turns a vague “is now a good time?” into a judgment about whether <em>this</em> message would help or interrupt the group.</p>
+  </details>
+  <details class="details">
+    <summary>Did the How policy find any shortcuts?</summary>
+    <p>Yes. In early runs, Qwen3-1.7B learned to issue directives such as “Party A and Party B have to agree on topic C.” Simulated participants often do not push back, so this looks effective, but it is socially undesirable for a mediator. We add a penalty for bossy or controlling language in the 1.7B run. That lowers its starting score, but the behavior disappears during training and the model still gains +0.55. We do not see this pattern in the other models.</p>
+  </details>
+  <details class="details">
+    <summary>Can the How policy learn longer-horizon goals?</summary>
+    <p>We tried “improve overall consensus in the next <i>K</i> turns” for <i>K</i> = 3 and 5. The model did not reliably learn it. Multi-turn outcomes depend heavily on what the simulated participants do next, so the signal becomes too sparse and noisy. For now, proactive agents seem to need specific, local goals.</p>
+  </details>
+  <details class="details">
+    <summary>Wouldn’t an intervention cost stop the agent from over-speaking?</summary>
+    <p>We tried a budget-aware penalty that grows as the mediator uses up its budget, speaks densely, or intervenes early. At penalty ratios of 1, 3 and 5, every setting did worse than the consensus-only reward. The consensus reward is already noisy, and the cost term degraded it further.</p>
+  </details>
+  <details class="details">
+    <summary>Does the timing result hold for other backbones?</summary>
+    <p>Not for OLMo-3-7B-Thinking. It collapses toward the always-intervene baseline whatever the reward configuration, including on high-margin data. Qwen3-4B-Thinking is the only backbone we tested that learns a non-trivial timing policy.</p>
+  </details>
+  <details class="details">
+    <summary>How reliable is the LLM judge?</summary>
+    <p>We use GPT-5.1-chat as the training judge and compare it with the costlier GPT-5.4. The two show substantial agreement (0.64), so we keep the faster, cheaper judge for training.</p>
+  </details>
+
+  <h2 id="takeaways">Takeaways</h2>
+  <ul>
+    <li><strong>Decompose.</strong> Treating facilitation as two single-turn problems makes both trainable without end-to-end multi-turn RL over expensive simulated groups.</li>
+    <li><strong>Content is learnable from outcomes.</strong> A cheap, local goal-completion reward teaches small models to stay on the contested issue and make acceptable offers.</li>
+    <li><strong>Timing has a grey zone.</strong> When both speaking and waiting are defensible, no reward shape removes the label noise. Supervision should respect that ambiguity, for example by filtering, or in future work by uncertainty-aware targets.</li>
+    <li><strong>Next steps:</strong> composing the two policies, longer-horizon outcome estimates, and evaluation with real human participants.</li>
+  </ul>
+
+  <h3 id="limitations">Limitations and ethics</h3>
+  <p>Our rewards measure short-horizon effects, a few turns after the agent speaks, so a locally helpful move may not help the whole negotiation. All training and evaluation use LLM-simulated participants, which can be unreliable proxies for people. A mediator could also pressure participants or appear more neutral than it is. Such systems should not be deployed in consequential disputes without human oversight, transparency about being AI, and audits for whether they systematically over- or under-intervene for some speakers.</p>
+
+  <h2 id="citation">Citation</h2>
+  <div class="cite">
+    <button type="button" class="cite-copy" id="cite-copy">Copy</button>
+<pre id="bibtex">@article{liu2026learning,
+  title   = {Learning When to Speak and How to Say: Reinforcement Learning
+             for Proactive Agents in Multi-Party Conversation},
+  author  = {Liu, Ziyi and Sharma, Ashish and Jiang, Bowen and Yu, Xinyan Velocity
+             and Yang, Longqi and Zhao, Jieyu},
+  year    = {2026}
+}</pre>
+  </div>
+</main>
+
+<footer>Learning When to Speak and How to Say: Reinforcement Learning for Proactive Agents in Multi-Party Conversation · 2026<br>Work done in part during Ziyi Liu’s part-time internship at Microsoft.</footer>
+
+<script>
+// Fig. 2: before/after goal-completion bars.
+(function () {
+  const data = [
+    { name: "Qwen3-1.7B", sub: "", before: 0.24, after: 0.79 },
+    { name: "Qwen3-4B", sub: "Instruct", before: 0.49, after: 0.87 },
+    { name: "OLMo-3-7B", sub: "Instruct", before: 0.80, after: 0.83 },
+  ];
+  const rows = document.getElementById("ba-rows");
+  rows.innerHTML = data.map((d, i) => `
+    <div class="ba-row">
+      <div class="lab">${d.name}<span>${d.sub}</span></div>
+      <div class="ba-track">
+        <div class="ba-bar before" style="width:${d.before * 100}%"></div>
+        <div class="ba-bar after" id="bar${i}" style="width:0"></div>
+        <div class="ba-val" id="val${i}"></div>
+      </div>
+    </div>`).join("");
+  function show(which) {
+    data.forEach((d, i) => {
+      const v = which === "after" ? d.after : d.before;
+      document.getElementById("bar" + i).style.width = which === "after" ? d.after * 100 + "%" : "0";
+      const val = document.getElementById("val" + i);
+      val.style.left = v * 100 + "%";
+      val.innerHTML = v.toFixed(2) + (which === "after" ? `<span class="d">+${(d.after - d.before).toFixed(2)}</span>` : "");
+    });
+    document.querySelectorAll("#ba .toggle button").forEach(b => b.setAttribute("aria-pressed", b.dataset.show === which));
+  }
+  document.querySelectorAll("#ba .toggle button").forEach(b => b.addEventListener("click", () => show(b.dataset.show)));
+  requestAnimationFrame(() => show("after"));
+})();
+
+// Fig. 4: reward-sweep heatmap.
+(function () {
+  const runs = [
+    ["Binary", "0.00", 0.36, [0.40, 10], 0.36],
+    ["Binary", "0.03", 0.41, [0.45, 25], 0.45],
+    ["Binary", "0.05", 0.44, [0.49, 5], 0.46],
+    ["Tiered", "0.00", 0.36, [0.41, 25], 0.39],
+    ["Tiered", "0.03", 0.41, [0.43, 15], 0.42],
+    ["Tiered", "0.05", 0.44, [0.49, 32], 0.49],
+  ];
+  const lo = 0.36, hi = 0.49;
+  const bg = v => `background: color-mix(in srgb, var(--bar) ${Math.round(6 + 64 * (v - lo) / (hi - lo))}%, var(--bg))`;
+  document.querySelector("#heat tbody").innerHTML = runs.map(([shape, thr, s0, [best, step], fin], i) => `
+    <tr>
+      <th class="rowh">${shape}</th>
+      <td class="cell" style="background:transparent">${thr}</td>
+      <td class="cell" style="${bg(s0)}">${s0.toFixed(2)}</td>
+      <td class="cell" style="${bg(best)}">${best.toFixed(2)} <small>(s${step})</small></td>
+      <td class="cell${i === 5 ? " best" : ""}" style="${bg(fin)}">${fin.toFixed(2)}</td>
+    </tr>`).join("");
+})();
+
+// Case tabs.
+(function () {
+  const tabs = document.querySelectorAll("#cases .case-tabs button");
+  tabs.forEach(t => t.addEventListener("click", () => {
+    tabs.forEach(x => x.setAttribute("aria-selected", x === t));
+    document.querySelectorAll("#cases .case").forEach(c => c.hidden = c.id !== t.dataset.case);
+  }));
+})();
+
+// Sidebar TOC built from h2/h3 headings, with scroll-spy and a collapse toggle.
+(function () {
+  const toc = document.getElementById("toc");
+  const heads = [...document.querySelectorAll("main h2[id], main h3[id]")].filter(h => !h.closest(".case"));
+  toc.innerHTML = `<div class="toc-title">Contents<button type="button" class="toc-toggle" aria-label="Hide contents" title="Hide contents">«</button></div>` +
+    heads.map(h => `<a href="#${h.id}" class="${h.tagName === "H3" ? "sub" : ""}">${h.textContent.replace(/:.*/, "")}</a>`).join("");
+  const links = [...toc.querySelectorAll("a")];
+  function spy() {
+    let cur = heads[0];
+    for (const h of heads) if (h.getBoundingClientRect().top < 120) cur = h;
+    links.forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + cur.id));
+  }
+  addEventListener("scroll", spy, { passive: true }); spy();
+  const open = document.createElement("button");
+  open.type = "button"; open.className = "toc-open"; open.textContent = "☰ Contents";
+  document.body.appendChild(open);
+  const setCollapsed = c => {
+    document.body.classList.toggle("toc-collapsed", c);
+    try { localStorage.setItem("tocCollapsed", c ? "1" : "0"); } catch (e) {}
+  };
+  try { setCollapsed(localStorage.getItem("tocCollapsed") === "1"); } catch (e) {}
+  toc.querySelector(".toc-toggle").addEventListener("click", () => setCollapsed(true));
+  open.addEventListener("click", () => setCollapsed(false));
+})();
+
+// Back-to-top button: shown after scrolling one screen down.
+(function () {
+  const btn = document.getElementById("to-top");
+  const upd = () => btn.classList.toggle("show", scrollY > innerHeight);
+  addEventListener("scroll", upd, { passive: true }); upd();
+  btn.addEventListener("click", e => { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); });
+})();
+
+// Copy BibTeX.
+document.getElementById("cite-copy").addEventListener("click", function () {
+  navigator.clipboard.writeText(document.getElementById("bibtex").textContent).then(() => {
+    this.textContent = "Copied"; setTimeout(() => this.textContent = "Copy", 1500);
+  });
+});
+</script>
+</body>
+</html>
